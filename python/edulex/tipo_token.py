@@ -3,6 +3,10 @@
 Refleja el inventario de tokens de la especificación (Fase 2 del documento
 EduGame): palabras reservadas, identificadores, literales, operadores,
 delimitadores y tokens especiales.
+
+Actualización: las teclas se representan con el token literal ``TECLA``
+(``$A``, ``$DERECHA``, ...) y la antigua palabra reservada ``TECLA`` ya no
+forma parte del inventario.
 """
 
 from enum import Enum
@@ -20,19 +24,26 @@ class TipoToken(Enum):
     KW_REPETIR = "KW_REPETIR"
     KW_MIENTRAS = "KW_MIENTRAS"
     KW_AL_PRESIONAR = "KW_AL_PRESIONAR"
+    # Sinónimo de KW_AL_PRESIONAR (sintaxis de ejemplo AL_PULSAR $A).
+    KW_AL_PULSAR = "KW_AL_PULSAR"
     KW_AL_SOLTAR = "KW_AL_SOLTAR"
     KW_AL_CLICK = "KW_AL_CLICK"
     KW_AL_TOCAR = "KW_AL_TOCAR"
     KW_FIN = "KW_FIN"
 
-    # --- Palabras reservadas: instrucciones (siempre terminan en ;) ---
+    # --- Tipos de datos específicos del lenguaje (declaraciones, terminan en ;) ---
     KW_PERSONAJE = "KW_PERSONAJE"
     KW_OBJETO = "KW_OBJETO"
     KW_FONDO = "KW_FONDO"
     KW_SONIDO = "KW_SONIDO"
+
+    # --- Palabras reservadas: instrucciones (siempre terminan en ;) ---
     KW_MOVER = "KW_MOVER"
     KW_MOSTRAR = "KW_MOSTRAR"
     KW_OCULTAR = "KW_OCULTAR"
+    KW_VISIBLE = "KW_VISIBLE"
+    KW_INVISIBLE = "KW_INVISIBLE"
+    KW_ALTERNAR = "KW_ALTERNAR"
     KW_REPRODUCIR = "KW_REPRODUCIR"
     KW_DETENER = "KW_DETENER"
     KW_GUARDAR = "KW_GUARDAR"
@@ -45,7 +56,6 @@ class TipoToken(Enum):
     KW_IZQUIERDA = "KW_IZQUIERDA"
     KW_ARRIBA = "KW_ARRIBA"
     KW_ABAJO = "KW_ABAJO"
-    KW_TECLA = "KW_TECLA"
     KW_VECES = "KW_VECES"
     KW_NUMERO = "KW_NUMERO"
     KW_TEXTO = "KW_TEXTO"
@@ -64,6 +74,11 @@ class TipoToken(Enum):
     NUMERO_ENTERO = "NUMERO_ENTERO"
     NUMERO_DECIMAL = "NUMERO_DECIMAL"
     CADENA = "CADENA"
+    # Tecla literal: '$' seguido de una letra A-Z o del nombre de una tecla
+    # especial (por ejemplo $A, $SHIFT, $ESCAPE, $F1). Es case-insensitive y
+    # se normaliza a mayúsculas. Sustituye a la antigua palabra reservada
+    # TECLA en los eventos de teclado.
+    TECLA = "TECLA"
 
     # --- Operadores aritméticos, de asignación y relacionales ---
     OP_SUMA = "OP_SUMA"

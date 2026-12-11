@@ -1,4 +1,4 @@
-"""Punto de entrada de la aplicación (equivalente a Main.java)."""
+"""Punto de entrada de la aplicación."""
 
 
 def main() -> None:

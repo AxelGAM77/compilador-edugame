@@ -1,8 +1,7 @@
 """Registro de errores con sugerencias basadas en distancia de Levenshtein.
 
-Equivalente a ``TablaErrores.java``, adaptado al inventario de tokens de la
-especificación EduGame (las palabras reservadas se comparan normalizadas a
-mayúsculas).
+Adaptado al inventario de tokens de la especificación EduGame (las palabras
+reservadas se comparan normalizadas a mayúsculas).
 """
 
 from typing import List, Optional

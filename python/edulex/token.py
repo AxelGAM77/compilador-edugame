@@ -1,4 +1,4 @@
-"""Representación de un token léxico (equivalente a Token.java)."""
+"""Representación de un token léxico."""
 
 from dataclasses import dataclass
 

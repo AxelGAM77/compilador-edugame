@@ -1,4 +1,4 @@
-"""Información de un error o advertencia (equivalente a ErrorInfo.java)."""
+"""Información de un error o advertencia."""
 
 from enum import Enum
 from typing import Optional

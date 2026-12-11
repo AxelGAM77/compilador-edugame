@@ -1,4 +1,4 @@
-"""Nodo del árbol de sintaxis (equivalente a ``NodoAST.java``).
+"""Nodo del árbol de sintaxis.
 
 Cada nodo tiene un *tipo* (por ejemplo ``"Programa"``, ``"Asignacion"``,
 ``"Operacion"``), un *valor* opcional (un lexema) y una lista de hijos.

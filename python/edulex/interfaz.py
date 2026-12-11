@@ -1,6 +1,6 @@
-"""Interfaz gráfica del analizador léxico EduGame (equivalente a Main.java).
+"""Interfaz gráfica del analizador léxico y sintáctico EduGame.
 
-Usa Tkinter (biblioteca estándar de Python) en lugar de Swing.
+Usa Tkinter (biblioteca estándar de Python).
 """
 
 import tkinter as tk
@@ -18,45 +18,77 @@ from .tokenizador import Tokenizador
 
 from edusyn import ParserSintactico
 
-# Ejemplo de código fuente en la sintaxis actualizada de EduGame (documento
-# de especificación, sección 1.4).
+# Ejemplo de código fuente en la sintaxis actualizada de EduGame.
 CODIGO_EJEMPLO = (
     "JUEGO MiJuego 800x600\n"
     "\n"
-    "PERSONAJE jugador IMAGEN \"heroe.png\" EN 100 300;\n"
-    "OBJETO moneda IMAGEN \"moneda.png\" EN 400 200;\n"
-    "SONIDO recoger ARCHIVO \"coin.wav\";\n"
+    "    PERSONAJE jugador IMAGEN \"heroe.png\" EN 100, 300;\n"
+    "    OBJETO moneda IMAGEN \"moneda.png\" EN 400, 200;\n"
+    "    SONIDO recoger ARCHIVO \"coin.wav\";\n"
+    "    NUMERO puntos = 0;\n"
     "\n"
-    "ESCENA principal\n"
+    "    ESCENA principal\n"
     "\n"
-    "INICIAR\n"
-    "puntos = 0;\n"
-    "MOSTRAR \"¡Comienza el juego!\" EN 200 50;\n"
-    "FIN\n"
+    "        INICIAR\n"
+    "            MOSTRAR \"¡Comienza el juego!\" EN 200, 50;\n"
+    "        FIN\n"
     "\n"
-    "BUCLE\n"
+    "        BUCLE\n"
     "\n"
-    "AL_PRESIONAR TECLA DERECHA\n"
-    "MOVER jugador DERECHA 5;\n"
-    "FIN\n"
+    "            AL_PULSAR $DERECHA\n"
+    "                MOVER jugador DERECHA 5;\n"
+    "            FIN\n"
     "\n"
-    "AL_PRESIONAR TECLA IZQUIERDA\n"
-    "MOVER jugador IZQUIERDA 5;\n"
-    "FIN\n"
+    "            AL_PULSAR $IZQUIERDA\n"
+    "                MOVER jugador IZQUIERDA 5;\n"
+    "            FIN\n"
     "\n"
-    "AL_TOCAR jugador moneda\n"
-    "SI puntos >= 10\n"
-    "MOSTRAR \"¡Nivel completado!\";\n"
-    "SINO\n"
-    "REPRODUCIR recoger;\n"
-    "OCULTAR moneda;\n"
-    "puntos = puntos + 1;\n"
-    "FIN\n"
-    "FIN\n"
+    "            AL_TOCAR jugador, moneda\n"
+    "                SI puntos >= 10:\n"
+    "                    MOSTRAR \"¡Nivel completado!\";\n"
+    "                SINO:\n"
+    "                    REPRODUCIR recoger;\n"
+    "                    OCULTAR moneda;\n"
+    "                    puntos = puntos + 1;\n"
+    "                FIN\n"
+    "            FIN\n"
     "\n"
-    "FIN\n"
-    "FIN\n"
+    "        FIN\n"
+    "    FIN\n"
     "FIN"
+)
+
+# Sangría que inserta el auto-indentado (un nivel por bloque).
+SANGRIA = "    "
+
+# Palabras que abren un bloque: al pulsar Enter en una línea que empieza por
+# una de ellas, la línea siguiente se sangra un nivel más.
+_PALABRAS_QUE_ABREN = frozenset(
+    {
+        "JUEGO",
+        "ESCENA",
+        "INICIAR",
+        "BUCLE",
+        "DIBUJAR",
+        "SI",
+        "SINO",
+        "REPETIR",
+        "MIENTRAS",
+        "AL_PRESIONAR",
+        "AL_PULSAR",
+        "AL_SOLTAR",
+        "AL_CLICK",
+        "AL_TOCAR",
+    }
+)
+
+# Fases del compilador, en el orden en que se ejecutan, con el título y el
+# color con que se presentan sus diagnósticos en el log.
+_FASES_DIAGNOSTICO = (
+    (TipoError.LEXICO, "Fase léxica", "#ff8c00"),
+    (TipoError.SINTACTICO, "Fase sintáctica", "#ff5050"),
+    (TipoError.SEMANTICO, "Fase semántica", "#d05ce3"),
+    (TipoError.ADVERTENCIA, "Advertencias", "#ffc800"),
 )
 
 # Tipos de token que cuentan como delimitadores en el resumen.
@@ -104,8 +136,34 @@ class InterfazAnalizador:
     def _crear_panel_superior(self) -> ttk.Frame:
         panel = ttk.Frame(self.root)
 
+        # El panel de control se empaqueta primero, pegado al fondo: así
+        # conserva siempre su altura y el área de código no lo tapa al
+        # reducir la ventana.
+        panel_botones = ttk.LabelFrame(panel, text="Control", padding=6)
+        panel_botones.pack(side=tk.BOTTOM, fill=tk.X, padx=6, pady=(3, 6))
+
+        # Fila con los botones y el estado; la ayuda va debajo en su propia fila
+        # para que nunca desplace ni oculte los botones.
+        fila_controles = ttk.Frame(panel_botones)
+        fila_controles.pack(fill=tk.X)
+
+        self.btn_analizar = ttk.Button(
+            fila_controles, text="Analizar léxicamente", command=self.analizar
+        )
+        self.btn_analizar.pack(side=tk.LEFT, padx=(4, 10), pady=5)
+
+        self.btn_analizar_sintactico = ttk.Button(
+            fila_controles,
+            text="Analizar sintácticamente",
+            command=self.analizar_sintactico,
+        )
+        self.btn_analizar_sintactico.pack(side=tk.LEFT, padx=(0, 20), pady=5)
+
+        self.etiqueta_estado = ttk.Label(fila_controles, text="Listo", font=("Arial", 11))
+        self.etiqueta_estado.pack(side=tk.LEFT, padx=10, pady=5)
+
         panel_codigo = ttk.LabelFrame(panel, text="Código Fuente", padding=6)
-        panel_codigo.pack(fill=tk.BOTH, expand=True, padx=6, pady=(6, 3))
+        panel_codigo.pack(side=tk.TOP, fill=tk.BOTH, expand=True, padx=6, pady=(6, 3))
 
         self.area_codigo = tk.Text(
             panel_codigo,
@@ -121,23 +179,7 @@ class InterfazAnalizador:
         self.area_codigo.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         self.area_codigo.insert("1.0", CODIGO_EJEMPLO)
 
-        panel_botones = ttk.LabelFrame(panel, text="Control", padding=6)
-        panel_botones.pack(fill=tk.X, padx=6, pady=(3, 6))
-
-        self.btn_analizar = ttk.Button(
-            panel_botones, text="Analizar léxicamente", command=self.analizar
-        )
-        self.btn_analizar.pack(side=tk.LEFT, padx=(10, 10), pady=5)
-
-        self.btn_analizar_sintactico = ttk.Button(
-            panel_botones,
-            text="Analizar sintácticamente",
-            command=self.analizar_sintactico,
-        )
-        self.btn_analizar_sintactico.pack(side=tk.LEFT, padx=(0, 20), pady=5)
-
-        self.etiqueta_estado = ttk.Label(panel_botones, text="Listo", font=("Arial", 11))
-        self.etiqueta_estado.pack(side=tk.LEFT, padx=10, pady=5)
+        self._configurar_atajos()
 
         return panel
 
@@ -187,6 +229,123 @@ class InterfazAnalizador:
         self.area_log.configure(yscrollcommand=scroll_log.set)
         scroll_log.pack(side=tk.RIGHT, fill=tk.Y)
         self.area_log.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+
+    # ==================== EDICIÓN ASISTIDA ====================
+
+    def _configurar_atajos(self) -> None:
+        """Atajos de teclado y edición asistida del área de código."""
+        # Ctrl+A selecciona todo el código, también si el foco está en otro
+        # widget (p. ej. la tabla de tokens).
+        for secuencia in ("<Control-a>", "<Control-A>"):
+            self.area_codigo.bind(secuencia, self._seleccionar_todo)
+            self.root.bind(secuencia, self._seleccionar_todo)
+
+        # Enter inserta un salto de línea con la sangría del bloque.
+        self.area_codigo.bind("<Return>", self._nueva_linea)
+        self.area_codigo.bind("<KP_Enter>", self._nueva_linea)
+
+        # Tab/Shift+Tab indentan o desindentan la línea o la selección.
+        self.area_codigo.bind("<Tab>", self._indentar)
+        self.area_codigo.bind("<Shift-Tab>", self._desindentar)
+        self.area_codigo.bind("<ISO_Left_Tab>", self._desindentar)
+
+        # Ctrl+Enter lanza el análisis sintáctico (que incluye el léxico).
+        self.area_codigo.bind("<Control-Return>", self._analizar_sintactico_atajo)
+        self.area_codigo.bind("<Control-KP_Enter>", self._analizar_sintactico_atajo)
+        self.root.bind("<Control-Return>", self._analizar_sintactico_atajo)
+        self.root.bind("<Control-KP_Enter>", self._analizar_sintactico_atajo)
+
+        # Ctrl+Shift+Enter (o F5) lanza solo el análisis léxico.
+        self.area_codigo.bind("<Control-Shift-Return>", self._analizar_lexico_atajo)
+        self.root.bind("<Control-Shift-Return>", self._analizar_lexico_atajo)
+        self.root.bind("<F5>", self._analizar_lexico_atajo)
+
+    def _seleccionar_todo(self, event=None):
+        self.area_codigo.tag_add(tk.SEL, "1.0", "end-1c")
+        return "break"
+
+    def _analizar_lexico_atajo(self, event=None):
+        self.analizar()
+        return "break"
+
+    def _analizar_sintactico_atajo(self, event=None):
+        self.analizar_sintactico()
+        return "break"
+
+    @staticmethod
+    def _primera_palabra(linea: str) -> str:
+        partes = linea.strip().split(None, 1)
+        return partes[0].upper() if partes else ""
+
+    @staticmethod
+    def _quitar_un_nivel(sangria: str) -> str:
+        if sangria.endswith(SANGRIA):
+            return sangria[: -len(SANGRIA)]
+        if sangria.endswith("\t"):
+            return sangria[:-1]
+        return sangria[:-1] if sangria else sangria
+
+    def _nueva_linea(self, event=None):
+        """Enter con auto-indentado según el bloque en el que esté el cursor."""
+        widget = self.area_codigo
+        if widget.tag_ranges(tk.SEL):
+            widget.delete(tk.SEL_FIRST, tk.SEL_LAST)
+
+        linea = widget.get("insert linestart", "insert lineend")
+        sangria = linea[: len(linea) - len(linea.lstrip(" \t"))]
+        primera = self._primera_palabra(linea)
+
+        if primera in _PALABRAS_QUE_ABREN:
+            sangria += SANGRIA
+        elif primera == "FIN":
+            sangria = self._quitar_un_nivel(sangria)
+
+        widget.insert(tk.INSERT, "\n" + sangria)
+        widget.see(tk.INSERT)
+        return "break"
+
+    def _lineas_afectadas(self) -> range:
+        widget = self.area_codigo
+        if not widget.tag_ranges(tk.SEL):
+            fila = int(widget.index(tk.INSERT).split(".")[0])
+            return range(fila, fila + 1)
+
+        primera = int(widget.index(tk.SEL_FIRST).split(".")[0])
+        ultima = int(widget.index(tk.SEL_LAST).split(".")[0])
+        # Si la selección termina justo al inicio de una línea, esa línea no
+        # forma parte del bloque seleccionado.
+        if widget.index(tk.SEL_LAST) == f"{ultima}.0" and ultima > primera:
+            ultima -= 1
+        return range(primera, ultima + 1)
+
+    def _indentar(self, event=None):
+        widget = self.area_codigo
+        if not widget.tag_ranges(tk.SEL):
+            widget.insert(tk.INSERT, SANGRIA)
+            return "break"
+
+        filas = self._lineas_afectadas()
+        for fila in filas:
+            widget.insert(f"{fila}.0", SANGRIA)
+        widget.tag_remove(tk.SEL, "1.0", "end")
+        widget.tag_add(tk.SEL, f"{filas.start}.0", f"{filas.stop - 1}.end")
+        return "break"
+
+    def _desindentar(self, event=None):
+        widget = self.area_codigo
+        tenia_seleccion = bool(widget.tag_ranges(tk.SEL))
+        filas = self._lineas_afectadas()
+        for fila in filas:
+            texto = widget.get(f"{fila}.0", f"{fila}.end")
+            actual = texto[: len(texto) - len(texto.lstrip(" \t"))]
+            nueva = self._quitar_un_nivel(actual)
+            if nueva != actual:
+                widget.delete(f"{fila}.0", f"{fila}.0 + {len(actual)}c")
+                widget.insert(f"{fila}.0", nueva)
+        if tenia_seleccion:
+            widget.tag_remove(tk.SEL, "1.0", "end")
+            widget.tag_add(tk.SEL, f"{filas.start}.0", f"{filas.stop - 1}.end")
+        return "break"
 
     # ==================== ANÁLISIS ====================
 
@@ -311,26 +470,41 @@ class InterfazAnalizador:
             self._establecer_estado("✗ Error de análisis", "#c80000")
 
     def _mostrar_errores(self) -> None:
+        """Muestra los diagnósticos agrupados por fase del compilador."""
         errores = tabla_errores.obtener_errores()
         if not errores:
             return
 
         self.log("", "#ffffff")
-        self.log("═══ DIAGNÓSTICOS ═══", "#ffb400")
-        for err in errores:
-            color = "#ffc800" if err.tipo == TipoError.ADVERTENCIA else "#ff5050"
-            self.log(
-                f"[{err.tipo.value}] Línea {err.fila}, Col {err.columna}: {err.mensaje}",
-                color,
-            )
-            if err.tiene_sugerencia():
-                self.log(f"  → {err.sugerencia}", "#ffb400")
-        self.log("", "#ffffff")
+        self.log("═══ DIAGNÓSTICOS POR FASE ═══", "#ffb400")
 
-        advertencias = tabla_errores.cantidad_advertencias()
-        errs = tabla_errores.cantidad_errores() - advertencias
+        conteo = {}
+        for tipo, titulo, color in _FASES_DIAGNOSTICO:
+            grupo = [e for e in errores if e.tipo == tipo]
+            conteo[tipo] = len(grupo)
+            if not grupo:
+                continue
+
+            self.log("", "#ffffff")
+            self.log(f"── {titulo} ({len(grupo)}) ──", color)
+            for err in grupo:
+                self.log(
+                    f"[{err.tipo.value}] Línea {err.fila}, Col {err.columna}: {err.mensaje}",
+                    color,
+                )
+                if err.tiene_sugerencia():
+                    self.log(f"  → {err.sugerencia}", "#ffb400")
+
+        self.log("", "#ffffff")
+        lexicos = conteo.get(TipoError.LEXICO, 0)
+        sintacticos = conteo.get(TipoError.SINTACTICO, 0)
+        semanticos = conteo.get(TipoError.SEMANTICO, 0)
+        advertencias = conteo.get(TipoError.ADVERTENCIA, 0)
+        total_errores = lexicos + sintacticos + semanticos
         self.log(
-            f"Total: {errs} error(es), {advertencias} advertencia(s)",
+            f"Total: {total_errores} error(es) "
+            f"[léxicos: {lexicos}, sintácticos: {sintacticos}, semánticos: {semanticos}]"
+            f", {advertencias} advertencia(s)",
             "#c8c8c8",
         )
 
@@ -365,6 +539,7 @@ class InterfazAnalizador:
         identificadores = 0
         numeros = 0
         cadenas = 0
+        teclas = 0
         literales = 0
         operadores = 0
         delimitadores = 0
@@ -381,6 +556,8 @@ class InterfazAnalizador:
                 numeros += 1
             elif tipo == TipoToken.CADENA:
                 cadenas += 1
+            elif tipo == TipoToken.TECLA:
+                teclas += 1
             elif tipo in (TipoToken.LIT_VERDADERO, TipoToken.LIT_FALSO):
                 literales += 1
             elif tipo.value.startswith("OP_"):
@@ -401,6 +578,8 @@ class InterfazAnalizador:
             partes.append(f"{numeros} números")
         if cadenas:
             partes.append(f"{cadenas} cadenas")
+        if teclas:
+            partes.append(f"{teclas} teclas")
         if literales:
             partes.append(f"{literales} literales")
         if operadores:
@@ -416,7 +595,7 @@ class InterfazAnalizador:
 
     def _obtener_lexema_id(self, token) -> str:
         lexema = token.lexema
-        if lexema.upper() in tabla_simbolos.PALABRAS_RESERVADAS:
+        if lexema in tabla_simbolos.PALABRAS_RESERVADAS:
             idx = obtener_lexema_id(lexema)
             return str(idx) if idx >= 0 else "N/A"
         if lexema in tabla_simbolos.OPERADORES:

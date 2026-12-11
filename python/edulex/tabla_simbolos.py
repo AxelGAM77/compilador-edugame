@@ -1,17 +1,22 @@
 """Tabla de símbolos del lenguaje EduGame.
 
 Contiene las palabras reservadas, los operadores y los delimitadores
-definidos en la especificación (Fase 2 del documento EduGame). El lenguaje es
-case-insensitive para palabras reservadas: los lexemas se comparan y
-normalizan a mayúsculas durante la clasificación.
+definidos en la especificación (Fase 2 del documento EduGame). Las palabras
+reservadas son **sensibles a mayúsculas**: solo se reconocen escritas en
+MAYÚSCULAS (``JUEGO``); ``juego`` o ``Juego`` son identificadores.
+
+Nota: ``TECLA`` ya no es una palabra reservada; las teclas se escriben como
+literales con ``$`` (por ejemplo ``$A``) y se clasifican con el token TECLA.
+Las teclas especiales usan nombres en español (``$ESPACIO``, ``$INTRO``...).
 """
 
 from .tipo_token import TipoToken
 
 # ==================== PALABRAS RESERVADAS ====================
-# Mapea el lexema normalizado (mayúsculas) al token específico que le
+# Mapea el lexema (exacto, en mayúsculas) al token específico que le
 # corresponde. El orden de inserción se conserva y se usa para obtener el
-# identificador interno (LexId) de cada palabra reservada.
+# identificador interno (LexId) de cada palabra reservada. Las palabras
+# reservadas son sensibles a mayúsculas: solo las MAYÚSCULAS se reconocen.
 
 PALABRAS_RESERVADAS = {
     # Delimitadores de bloque
@@ -25,6 +30,8 @@ PALABRAS_RESERVADAS = {
     "REPETIR": TipoToken.KW_REPETIR,
     "MIENTRAS": TipoToken.KW_MIENTRAS,
     "AL_PRESIONAR": TipoToken.KW_AL_PRESIONAR,
+    # Sinónimo de AL_PRESIONAR (ejemplo: AL_PULSAR $A).
+    "AL_PULSAR": TipoToken.KW_AL_PULSAR,
     "AL_SOLTAR": TipoToken.KW_AL_SOLTAR,
     "AL_CLICK": TipoToken.KW_AL_CLICK,
     "AL_TOCAR": TipoToken.KW_AL_TOCAR,
@@ -37,6 +44,9 @@ PALABRAS_RESERVADAS = {
     "MOVER": TipoToken.KW_MOVER,
     "MOSTRAR": TipoToken.KW_MOSTRAR,
     "OCULTAR": TipoToken.KW_OCULTAR,
+    "VISIBLE": TipoToken.KW_VISIBLE,
+    "INVISIBLE": TipoToken.KW_INVISIBLE,
+    "ALTERNAR": TipoToken.KW_ALTERNAR,
     "REPRODUCIR": TipoToken.KW_REPRODUCIR,
     "DETENER": TipoToken.KW_DETENER,
     "GUARDAR": TipoToken.KW_GUARDAR,
@@ -48,7 +58,8 @@ PALABRAS_RESERVADAS = {
     "IZQUIERDA": TipoToken.KW_IZQUIERDA,
     "ARRIBA": TipoToken.KW_ARRIBA,
     "ABAJO": TipoToken.KW_ABAJO,
-    "TECLA": TipoToken.KW_TECLA,
+    # "TECLA" ya no es palabra reservada: las teclas se escriben como literales
+    # con '$' (por ejemplo $A) y producen el token TECLA.
     "VECES": TipoToken.KW_VECES,
     "NUMERO": TipoToken.KW_NUMERO,
     "TEXTO": TipoToken.KW_TEXTO,
@@ -93,6 +104,58 @@ DELIMITADORES = {
     ":": TipoToken.DOS_PUNTOS,
 }
 
+# ==================== TECLAS ====================
+# Una tecla literal es '$' + una sola letra ASCII (A-Z) o '$' + el nombre de
+# una tecla especial, todas en español. La comparación es case-insensitive y el
+# lexema se normaliza a mayúsculas ($espacio -> $ESPACIO).
+
+TECLAS_ESPECIALES = frozenset(
+    {
+        "ESCAPE",
+        "TABULADOR",
+        "ESPACIO",
+        "INTRO",
+        "RETROCESO",
+        "SUPRIMIR",
+        "INSERTAR",
+        "INICIO",
+        "FINAL",
+        "PAGINA_ARRIBA",
+        "PAGINA_ABAJO",
+        "MAYUSCULAS",
+        "CONTROL",
+        "ALT",
+        # Flechas.
+        "ARRIBA",
+        "ABAJO",
+        "IZQUIERDA",
+        "DERECHA",
+    }
+)
+
+# Teclas de función F1..F12.
+TECLAS_FUNCION = frozenset(f"F{numero}" for numero in range(1, 13))
+
+
+def _nombre_tecla(lexema: str) -> str:
+    """Devuelve el nombre de la tecla sin el '$' y normalizado a mayúsculas."""
+    nombre = lexema[1:] if lexema.startswith("$") else lexema
+    return nombre.upper()
+
+
+def es_tecla_valida(lexema: str) -> bool:
+    """Indica si el lexema es una tecla permitida ($A, $SHIFT, $ESCAPE...)."""
+    nombre = _nombre_tecla(lexema)
+    if len(nombre) == 1:
+        return "A" <= nombre <= "Z"
+    return nombre in TECLAS_ESPECIALES or nombre in TECLAS_FUNCION
+
+
+def normalizar_tecla(lexema: str) -> str:
+    """Devuelve el lexema canónico de una tecla: '$' + nombre en mayúsculas."""
+    return "$" + _nombre_tecla(lexema)
+
+
 # ==================== CONJUNTOS DE CARACTERES ====================
 # Solo se admiten letras y dígitos ASCII (a-z, A-Z, 0-9); ñ, Ñ y las letras
 # acentuadas no forman parte de identificadores ni palabras reservadas.
@@ -111,8 +174,9 @@ def _indice_de(mapa: dict, valor: str) -> int:
 
 
 def obtener_lexema_id(lexema: str) -> int:
-    """Índice de una palabra reservada (lexema normalizado a mayúsculas)."""
-    return _indice_de(PALABRAS_RESERVADAS, lexema.upper())
+    """Índice de una palabra reservada (las palabras reservadas son sensibles
+    a mayúsculas: se comparan exactamente)."""
+    return _indice_de(PALABRAS_RESERVADAS, lexema)
 
 
 def obtener_operador_id(operador: str) -> int:
@@ -129,8 +193,8 @@ def obtener_delimitador_id(delimitador: str) -> int:
 APERTURAS_BLOQUE = frozenset(
     {
         "JUEGO", "ESCENA", "INICIAR", "BUCLE", "DIBUJAR", "SI", "SINO",
-        "REPETIR", "MIENTRAS", "AL_PRESIONAR", "AL_SOLTAR", "AL_CLICK",
-        "AL_TOCAR",
+        "REPETIR", "MIENTRAS", "AL_PRESIONAR", "AL_PULSAR", "AL_SOLTAR",
+        "AL_CLICK", "AL_TOCAR",
     }
 )
 
@@ -139,10 +203,11 @@ TIPOS_DATO = frozenset({"NUMERO", "TEXTO"})
 
 
 def es_apertura_bloque(lexema: str) -> bool:
-    """Indica si el lexema (normalizado) abre un bloque."""
-    return lexema.upper() in APERTURAS_BLOQUE
+    """Indica si el lexema abre un bloque (comparación exacta, sensible a
+    mayúsculas)."""
+    return lexema in APERTURAS_BLOQUE
 
 
 def es_tipo_dato(lexema: str) -> bool:
-    """Indica si el lexema (normalizado) es un tipo de dato."""
-    return lexema.upper() in TIPOS_DATO
+    """Indica si el lexema es un tipo de dato (comparación exacta)."""
+    return lexema in TIPOS_DATO
